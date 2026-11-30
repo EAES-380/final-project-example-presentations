@@ -1,7 +1,6 @@
 ---
-title: "Presentation title"
-subtitle: "Presentation subtitle (if any)"
-author: "Team name <br> Names of team members"
+title: "Methane Production and Oxidation Potential in Urban Wetland Soil"
+author: "Gavin"
 institute: "University of Illinois at Chicago"
 date: "`r Sys.Date()`"
 output:
@@ -10,7 +9,7 @@ output:
     lib_dir: libs
     nature:
       ratio: "16:9"
-      highlightStyle: github
+      highlightStyle: html
       highlightLines: true
       countIncrementalSlides: false
 ---
@@ -18,160 +17,271 @@ output:
 ```{r load-packages, include = FALSE}
 # Add any additional packages you need to this chunk
 library(tidyverse)
-library(tidymodels)
-library(palmerpenguins)
 library(knitr)
+library(janitor)
+library(readxl)
 library(xaringanthemer)
 ```
 
 ```{r setup, include=FALSE}
 # For better figure resolution
-knitr::opts_chunk$set(fig.retina = 3, dpi = 300, fig.width = 6, fig.asp = 0.618, out.width = "80%")
+knitr::opts_chunk$set(fig.retina = 3, dpi = 300, fig.width = 6, fig.asp = 0.618, out.width = "100%")
 ```
 
 ```{r load-data, include=FALSE}
 # Load your data here
+data <- readxl::read_xlsx("../data/Calumet_CH4_fluxes_updated.xlsx", sheet = "samples") |> 
+  janitor::clean_names() |> 
+  select(date_collected, site, soil, treatment, chamber_no, timepoint, ch4_ppm)
 ```
 
 ```{r echo = FALSE}
 style_xaringan(
-  title_slide_background_image = "../img/confetti.jpg"
+  title_slide_background_image = "img/site.png"
 )
 ```
 
 class: center, middle
 
-## A statement of the overall goal / research question
+## Can biological sources of methane affect air quality in cities like Chicago?
 
 ---
 
 class: inverse, center, middle
 
-# Section title
+# Background
 
 ---
 
-# Hello World
+## Why study biological methane sources?
 
-- Click the `Knit` button to compile your presentation
+.pull-left[
+```{r echo = FALSE, fig.align = "center", fig.cap = "Atmospheric Methane Concentrations, NOAA Global Monitoring Lab."}
+include_graphics("img/ch4_trend.png")
+```
+]
 
-- Make sure to commit and push all resulting files to your GitHub repo
+.pull-right[
+```{r echo = FALSE, fig.align = "center", fig.cap = "Biological Methane Sources"}
+include_graphics("img/ch4-sources.png")
+```
+]
+
+---
+
+## What is soil methane production and consumption?
+
+> Oxygen is required for methane consumption but inhibits methane production.
+
+
+```{r echo = FALSE, fig.align = "center", fig.cap = "Soil Methane Cycling", out.width = "40%"}
+include_graphics("img/process.png")
+```
+
+---
+
+## How were the data created?
+
+```{r echo = FALSE, fig.align = "center", fig.cap = "Soil Incubations", out.width="50%"}
+include_graphics("img/method-2.png")
+```
+
 
 ---
 
 class: inverse, middle, center
 
-# Using xaringan
+# Data and Approach
 
 ---
 
-# xaringan
+## Dataset: Calumet Urban Wetland Soil Methane Emissions
 
-- The presentation is created using the `xaringan` package
+```{r}
+glimpse(data) # used read_xlsx() and janitor::clean_names()
+```
 
-- Use `---` to separate slides and `--` for incremental builds
+- From a lab experiment in October 2026
+- Led by Nicholas Fedchuk (BIOS Undergrad.)
+
+---
+
+## Data Wrangling: Issues 
+
+
+Issue to fix:
+
+ * Create `day` (of incubation) variable 
+ * Pivot wider to split `t1` and `t0 ` from `timepoint`
+ * Create emission rate column(t1 - t0) on `day` groups
+
+---
+
+## Data Wrangling: Code
+
+```{r echo = T}
+data <- data |> 
+  mutate(day = case_when(
+    date_collected == 20261012 ~ "D1",    date_collected == 20261014 ~ "D3",
+    date_collected == 20261016 ~ "D5",    date_collected == 20261019 ~ "D8",
+  )) |> 
+  pivot_wider(names_from = timepoint, values_from = ch4_ppm) |> 
+  mutate(ch4_emission = `t1` - `t0`) |> 
+  select(day, soil, treatment, chamber_no, ch4_emission)
+```
+
+---
+
+class: inverse, middle, center
+
+# Developing our Question
+
+---
+
+## Exploratory Visualization of CH4 Emissions
+
+.pull-left[
+```{r echo = T, eval = F, message = F, warning = F}
+data |> 
+  ggplot(
+    aes(x = log10(ch4_emission), 
+        fill = soil)) +
+  geom_density(alpha = 0.5) +
+  labs(x = "Methane Emission Rate", 
+       y = "Density",
+       title = "Distribution of Methane Emissions by Soil Type",
+       fill = "Soil Type") +
+  theme_classic()
+```
+]
 
 --
 
-- Like this
+.pull-right[
+**Take-home:** most of the variability in methane emissions is in the wetland soils
+
+```{r echo = F, eval = T, message = F, warning = F}
+data |> 
+  ggplot(
+    aes(x = log10(ch4_emission), 
+        fill = soil)) +
+  geom_density(alpha = 0.5) +
+  labs(x = "Methane Emission Rate", 
+       y = "Density",
+       title = "Distribution of Methane Emissions by Soil Type",
+       fill = "Soil Type") +
+  theme_classic()
+```
+]
 
 ---
 
-# Layouts
+class: center, middle
 
-You can use plain text
+## Key Question: Did longer oxygen-free incubation lead to higher wetland soil methane emissions?
 
-- or bullet points
+---
+
+class: inverse, middle, center
+
+# Results
+
+---
+
+## Oxygen removal increased wetland emissions
 
 .pull-left[
-or text in two columns $^*$
-]
-.pull-right[
-- like
-- this
-]
-
-.footnote[
-[*] And add footnotes
-]
-
----
-
-# Code
-
-```{r boring-regression}
-# a boring regression
-model <- lm(dist ~ speed, data = cars)
-tidy(model)
-glance(model)
-```
-
----
-
-# Plots
-
-```{r recode-species, echo = FALSE}
-# In this chunk I'm doing a bunch of analysis that I don't want to present 
-# in my slides. But I need the resulting data frame for a plot I want to present.
-iris_modified <- iris %>%
-  mutate(Species = fct_other(Species, keep = "setosa"))
-```
-
-```{r plot-iris, echo = FALSE}
-# Code hidden with echo = FALSE
-# Uses modified iris dataset from previous chunk
-# Play around with height and width until you're happy with the look
-ggplot(data = iris_modified, mapping = aes(x = Sepal.Width, y = Sepal.Length, color = Species)) +
-  geom_point() + 
-  theme_minimal() # theme options: https://ggplot2.tidyverse.org/reference/ggtheme.html
-```
-
----
-
-## Plot and text
-
-.pull-left[
-- Some text
-- goes here
-]
-.pull-right[
-```{r warning=FALSE, out.width="100%", fig.width=4, echo=FALSE}
-# see how I changed out.width and fig.width from defaults
-# to make the figure bigger
-ggplot(penguins, aes(x = bill_length_mm, y = species, color = species)) +
+```{r echo = T, eval = F, message = F, warning = F}
+data |> filter(soil == "wetland") |> 
+  ggplot(
+    aes(x = factor(day), 
+        y = ch4_emission,
+        fill = treatment)) +
   geom_boxplot() +
-  theme_minimal()
+  labs(x = "Methane Emission Rate", 
+       y = "Rate (ppm per hour)",
+       title = "Distribution of Methane Emissions by Soil Type",
+       fill = "Treatment") +
+  scale_y_log10(limits = c(0.01, 100),
+                breaks = c(0.01, 0.1, 1, 10, 100),
+                labels = c("0.01", "0.1", "1", "10", "100")) +
+  theme_classic()
 ```
 ]
 
+--
+
+Take-home: wetland soil methane emissions increased strongly under oxygen removal.
+
+.pull-right[
+```{r echo = F, eval = T, message = F, warning = F}
+data |> filter(soil == "wetland") |> 
+  ggplot(
+    aes(x = factor(day), 
+        y = ch4_emission,
+        fill = treatment)) +
+  geom_boxplot() +
+  labs(x = "Methane Emission Rate", 
+       y = "Rate (ppm per hour)",
+       title = "Distribution of Methane Emissions by Soil Type",
+       fill = "Treatment") +
+  scale_y_log10(limits = c(0.01, 100),
+                breaks = c(0.01, 0.1, 1, 10, 100),
+                labels = c("0.01", "0.1", "1", "10", "100")) +
+  theme_classic()
+```
+]
+
+
 ---
 
-# Tables
+## Methane emissions increased by a factor of 1000 without oxygen (CODE)
 
-If you want to generate a table, make sure it is in the HTML format (instead of Markdown or other formats), e.g.,
+```{r warning = F, message = F}
+table <- data |> filter(soil == "wetland") |> 
+  group_by(day, treatment) |> 
+  summarize(median_ch4 = median(ch4_emission)) |> 
+  ungroup() |> 
+  group_by(day) |> 
+  summarize(ch4_diff = round(max(median_ch4)/min(median_ch4))) |> 
+  rename(`Day of Incubation` = day, `Factor Increase` = ch4_diff) 
+```
 
 ```{r iris-table, echo = FALSE}
-kable(head(iris), format = "html")
+kable(head(table), format = "html")
 ```
 
 ---
 
-# Images
+class: inverse, middle, center
 
-```{r castle, echo = FALSE, fig.align = "center", fig.cap = "Image credit: Photo by Enjoy Illinois."}
-include_graphics("../img/chicago-fall.jpeg")
-```
+# Discussion & Conclusions
 
 
 ---
 
-# Feeling adventurous?
+## Key Take-home Messages
 
-- Want to find out more about `xaringan`? See https://slides.yihui.name/xaringan/#1.
+.pull-left[
+Over an 8 day incubation:  
 
-- You are welcomed to use the default styling of the slides. In fact, that's what I expect majority of you will do. You will differentiate yourself with the content of your presentation.
+ - Anoxic methane emissions increased 1000x
+ - But only for the wetland soil type
+ - Upland soils did not emit methane
+ - Urban wetlands can function as strong methane sources
+ 
+ 
+Thank you! Any questions? 
+]
+ 
+ 
+.pull-right[ 
+```{r echo = FALSE, fig.align = "center", fig.cap = "Nick at work"}
+include_graphics("img/12.png")
+```
+]
 
-- But some of you might want to play around with slide styling. The 
-`xaringanthemer` provides some solutions for this that: https://pkg.garrickadenbuie.com/xaringanthemer.
 
-- And if you want more bells and whistles, there is also `xaringanExtra`: https://pkg.garrickadenbuie.com/xaringanExtra.
+
+
+
